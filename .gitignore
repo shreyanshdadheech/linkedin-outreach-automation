@@ -1,0 +1,20 @@
+node_modules/
+out/
+dist/
+.env
+*.log
+
+# Built installers. Rebuilt with `npm run pack:free`, and each DMG is over GitHub's 100 MB file limit.
+release/
+
+# Generated and machine-local files.
+graphify-out/
+*.tsbuildinfo
+.DS_Store
+
+# Personal Claude Code settings for this machine. The shared project settings in .claude/ are kept.
+.claude/settings.local.json
+
+# Third-party agent skills installed into this folder, not part of the app. Re-downloadable:
+# skills-lock.json (kept in git) lists them, and SETUP.md says how to reinstall.
+.agents/

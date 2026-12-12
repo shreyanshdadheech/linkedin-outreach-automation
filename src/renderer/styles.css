@@ -1,0 +1,1410 @@
+/* Techno console. Near-black surfaces, near-white type, neon accents. Every text colour is
+   chosen for contrast on black: body text ~17:1, muted ~9:1, hints ~5:1. Text that sits ON a
+   neon fill (buttons, badges) is near-black, never white, so it stays readable.
+   The accent variables keep their old names (--amber is the main accent) so nothing that uses
+   them had to change; only their values did. */
+
+:root {
+  --bg: #07090d; /* page */
+  --panel: #0e1218; /* cards */
+  --panel-2: #161c25; /* inset / pressed surfaces */
+  --line: #262e3b; /* borders */
+  --line-soft: #1b222c;
+  --text: #f2f5fa; /* near-white */
+  --muted: #aeb8c7;
+  --muted-dim: #7f8a9b;
+  --amber: #00e5ff; /* main accent: neon cyan */
+  --amber-dim: rgba(0, 229, 255, 0.38);
+  --teal: #39ff88; /* neon green */
+  --teal-dim: rgba(57, 255, 136, 0.36);
+  --red: #ff4d6d; /* neon red */
+  --red-dim: rgba(255, 77, 109, 0.42);
+  --magenta: #ff2bd6; /* secondary accent, used sparingly */
+  /* Review decisions: go, hold, stop. Distinct hues, all bright enough on black. */
+  --go: #39ff88;
+  --hold: #ffd60a;
+  --stop: #ff4d6d;
+  --blue: #5aa9ff;
+  /* Ink for text on a neon fill. */
+  --accent-ink: #04070b;
+  /* Soft glow behind accented controls. */
+  --glow: 0 0 0 1px rgba(0, 229, 255, 0.5), 0 0 18px rgba(0, 229, 255, 0.28);
+
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+
+  --radius: 8px;
+  --radius-sm: 5px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+/*
+ * CONTENT is selectable; CHROME is not.
+ *
+ * The blanket `user-select: none` above exists so the whole window can't be drag-selected like a
+ * web page. But it also meant every message the tool wrote — a sent connection note, a draft, a
+ * transcript — could not be selected or copied, which is the first thing anyone wants to do with
+ * one ("show my colleague what went out"). So the ban is narrowed to the parts you click.
+ */
+.card,
+.review,
+.msg-shown,
+.notice,
+.rows,
+.row,
+.log-box,
+.page-head p,
+.field-hint {
+  user-select: text;
+}
+button,
+.btn,
+.seg-opt,
+.tab,
+.card-num,
+.card-head,
+.eyebrow {
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a3341;
+  border-radius: 6px;
+  border: 2px solid var(--bg);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* --- shell ------------------------------------------------------------------ */
+
+.shell {
+  display: block;
+  height: 100vh;
+}
+
+/* The rail auto-retracts to a thin strip and expands on hover, overlaying the content — so
+   the campaign area gets the full width. It holds the nav AND the account limits. */
+.rail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 56px;
+  overflow: hidden;
+  background: #04060a;
+  border-right: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 12px;
+  z-index: 60;
+  transition: width 0.18s ease, box-shadow 0.18s ease;
+}
+.rail:hover,
+.rail:focus-within {
+  width: 236px;
+  box-shadow: 6px 0 30px rgba(0, 0, 0, 0.7);
+}
+/* Collapsed: hide all text/detail cleanly (not clipped mid-word); only the brand mark and
+   nav dots show. Everything fades in when the rail expands on hover. */
+.rail .rail-text,
+.rail .rail-gauges {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s ease;
+}
+.rail:hover .rail-text,
+.rail:hover .rail-gauges,
+.rail:focus-within .rail-text,
+.rail:focus-within .rail-gauges {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* The signed-in Claude account line: only meaningful when the rail is expanded. It's a .rail-text
+   (so it fades out when collapsed), but must also never wrap to a vertical strip in the 56px rail —
+   keep it on one line, clipped with an ellipsis. */
+.rail-account {
+  margin-top: 5px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 8px 20px;
+}
+.brand-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--amber), var(--magenta));
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-ink); /* dark stroke for the logo glyph on the neon mark */
+}
+.brand-mark svg {
+  display: block;
+}
+.brand-name {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+.brand-sub {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted-dim);
+  letter-spacing: 0.5px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13.5px;
+  width: 100%;
+  transition: background 0.12s, color 0.12s;
+}
+.nav-item:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+.nav-item[aria-current='true'] {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.nav-item[aria-current='true'] .nav-dot {
+  background: var(--amber);
+}
+.nav-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* The marker slot holds both the collapsed-state icon and the expanded-state dot, centred in
+   a fixed box so the label lines up the same either way. */
+.nav-marker {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.nav-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-dim);
+}
+.nav-ico svg {
+  display: block;
+}
+/* The active step's icon takes the amber accent even while collapsed. */
+.nav-item[aria-current='true'] .nav-ico {
+  color: var(--amber);
+}
+.nav-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted-dim);
+  flex: none;
+  display: none; /* collapsed shows the icon; the dot appears when the rail expands */
+}
+/* Expanded (hover / focus): the label is readable, so revert to the plain dots. */
+.rail:hover .nav-ico,
+.rail:focus-within .nav-ico {
+  display: none;
+}
+.rail:hover .nav-dot,
+.rail:focus-within .nav-dot {
+  display: block;
+}
+.nav-badge {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 10px;
+  background: var(--amber);
+  color: var(--accent-ink);
+  border-radius: 20px;
+  padding: 1px 6px;
+  font-weight: 700;
+}
+
+/* Account limits, tucked into the rail (visible when it expands on hover). */
+.rail-gauges {
+  margin-top: auto;
+  padding-top: 12px;
+  min-width: 210px;
+}
+.rail-gauges .gauges {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.rail-foot {
+  margin-top: 10px;
+  padding: 10px 8px 2px;
+  border-top: 1px solid var(--line-soft);
+}
+.rail-li-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center; /* collapsed: centre the icon; left-aligns on hover (below) */
+  gap: 10px;
+  width: 100%;
+  padding: 8px 3px;
+  margin-bottom: 8px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: left;
+  border-radius: var(--radius-sm);
+  transition: background 0.12s, color 0.12s;
+}
+.rail:hover .rail-li-btn,
+.rail:focus-within .rail-li-btn {
+  justify-content: flex-start;
+}
+.rail-li-btn:hover {
+  background: var(--panel);
+  color: var(--text);
+}
+.rail-li-ico {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--teal);
+}
+.rail-li-ico svg {
+  display: block;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  justify-content: center; /* collapsed: centre the status LED; left-aligns on hover (below) */
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.rail:hover .status-line,
+.rail:focus-within .status-line {
+  justify-content: flex-start;
+}
+.status-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.led-on {
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+}
+.led-off {
+  background: var(--muted-dim);
+}
+.led-halt {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+  animation: pulse 1.4s infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.main {
+  height: 100vh;
+  margin-left: 56px; /* offset for the collapsed rail; the rail overlays on hover */
+  overflow-y: auto;
+  padding: 28px 40px 60px;
+}
+
+/* --- headers ---------------------------------------------------------------- */
+
+.page-head {
+  margin-bottom: 22px;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 6px;
+}
+h1 {
+  font-size: 22px;
+  font-weight: 620;
+  margin: 0 0 4px;
+  letter-spacing: -0.2px;
+}
+.page-sub {
+  color: var(--muted);
+  font-size: 13.5px;
+  max-width: 62ch;
+}
+
+/* --- cards ------------------------------------------------------------------- */
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 18px;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.card-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-dim);
+}
+
+/* --- forms ------------------------------------------------------------------- */
+
+label.field {
+  display: block;
+  margin-bottom: 16px;
+}
+.field-label {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.field-hint {
+  font-size: 12px;
+  color: var(--muted-dim);
+  margin-top: 5px;
+}
+input[type='text'],
+input[type='password'],
+input[type='number'],
+input[type='email'],
+textarea,
+select {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 13.5px;
+  font-family: var(--sans);
+  outline: none;
+  user-select: text;
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--amber-dim);
+  box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.16);
+}
+textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.55;
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted-dim);
+}
+
+.seg {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.seg-opt {
+  flex: 1;
+  min-width: 120px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text);
+  transition: border-color 0.12s, background 0.12s;
+}
+.seg-opt:hover {
+  border-color: var(--line);
+  background: var(--panel-2);
+}
+.seg-opt[aria-pressed='true'] {
+  border-color: var(--amber);
+  background: rgba(0, 229, 255, 0.08);
+}
+.seg-opt-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.seg-opt-desc {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* --- the drafting-CLI picker -------------------------------------------------
+   Green means this assistant answered when the tool asked it for its version. Grey and
+   unclickable means it is not installed, which is a fact about the machine rather than a
+   preference — so it reads as unavailable, not as merely unselected. */
+.cli-led {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 7px;
+  background: var(--muted-dim);
+  vertical-align: middle;
+  flex: none;
+}
+.cli-led-on {
+  background: var(--go, #2f8465);
+  box-shadow: 0 0 10px rgba(57, 255, 136, 0.55);
+}
+.seg-opt.cli-opt-ready[aria-pressed='true'] {
+  border-color: var(--go, #2f8465);
+  background: rgba(57, 255, 136, 0.08);
+}
+.seg-opt.cli-opt:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.seg-opt.cli-opt:disabled:hover {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+/* --- per-action panels -------------------------------------------------------
+   The box (or boxes) belonging to ONE action, shown only while that action is on. The amber
+   left edge is the whole point: it ties the panel back to the action button above it, so four
+   stacked textareas never become four anonymous textareas. */
+.act-panels {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: -4px 0 16px;
+}
+.act-panel {
+  display: block;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--amber);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2, rgba(255, 255, 255, 0.02));
+  padding: 13px 14px;
+}
+/* Inside a panel a hint always starts its own line. Left inline it runs on from whatever is
+   above it, which is how "Otherwise every comment waits in the review queue" ended up reading as
+   part of the checkbox's own label. */
+.act-panel .field-hint {
+  display: block;
+}
+/* A checkbox and its wording, on one line, with the box aligned to the first line of text
+   rather than floating in the middle of a wrapped label. */
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  cursor: pointer;
+}
+.check input[type='checkbox'] {
+  margin: 2px 0 0;
+  flex: none;
+}
+.act-panel-tag {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 9px;
+}
+
+/* --- buttons ----------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 9px 15px;
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+.btn:hover {
+  background: #1f2733;
+  border-color: #3a4556;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--accent-ink);
+  font-weight: 650;
+  box-shadow: 0 0 14px rgba(0, 229, 255, 0.25);
+}
+.btn-primary:hover {
+  background: #6ef2ff;
+  box-shadow: var(--glow);
+}
+.btn-danger {
+  background: transparent;
+  border-color: var(--red-dim);
+  color: var(--red);
+}
+.btn-danger:hover {
+  background: rgba(255, 77, 109, 0.12);
+}
+.btn-warn {
+  background: transparent;
+  border-color: var(--hold);
+  color: var(--hold);
+}
+.btn-warn:hover {
+  background: rgba(255, 214, 10, 0.1);
+}
+/* The three review decisions. Filled and full-weight, because confusing "approve and send this to
+   a real person" with "skip" or "rewrite" is the one misclick in this app that cannot be undone. */
+.btn-approve {
+  background: var(--go);
+  border-color: var(--go);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.btn-approve:hover {
+  background: #7dffb0;
+}
+.btn-rewrite {
+  background: var(--hold);
+  border-color: var(--hold);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.btn-rewrite:hover {
+  background: #ffe45c;
+}
+.btn-skip {
+  background: var(--stop);
+  border-color: var(--stop);
+  color: var(--accent-ink);
+  font-weight: 650;
+}
+.btn-skip:hover {
+  background: #ff7a92;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn-ghost:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+.btn-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.btn-sm {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+/* --- notices ----------------------------------------------------------------- */
+
+.notice {
+  border-radius: var(--radius-sm);
+  padding: 11px 13px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.notice-ok {
+  border-color: var(--teal-dim);
+  background: rgba(57, 255, 136, 0.07);
+  color: #8dffbb;
+}
+.notice-warn {
+  border-color: rgba(255, 214, 10, 0.4);
+  background: rgba(255, 214, 10, 0.07);
+  color: #ffe36e;
+}
+.notice-err {
+  border-color: var(--red-dim);
+  background: rgba(255, 77, 109, 0.09);
+  color: #ff9db0;
+}
+
+/* --- gauge cluster (the signature) ------------------------------------------ */
+
+.gauges {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 16px 18px;
+}
+.gauges-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.gauges-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gauge {
+  margin-bottom: 15px;
+}
+.gauge:last-child {
+  margin-bottom: 0;
+}
+.gauge-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 5px;
+}
+.gauge-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.gauge-read {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--text);
+  font-weight: 600;
+}
+.gauge-read .cap {
+  color: var(--muted-dim);
+}
+.gauge-track {
+  height: 5px;
+  background: var(--panel-2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.gauge-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+.fill-ok {
+  background: var(--teal);
+}
+.fill-warn {
+  background: var(--amber);
+}
+.fill-hot {
+  background: var(--red);
+}
+
+.gauge-meta {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--muted-dim);
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+/* --- table ------------------------------------------------------------------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: start;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.row:last-child {
+  border-bottom: none;
+}
+.row-name {
+  font-size: 13.5px;
+  font-weight: 550;
+}
+.row-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-dim);
+  margin-top: 2px;
+  /* Wrap the full reason across as many lines as it needs, rather than clipping it with
+     an ellipsis — the skip/failure reason is the whole point of this line. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.tag {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.tag-sent {
+  color: var(--teal);
+  border-color: var(--teal-dim);
+}
+.tag-review {
+  color: var(--amber);
+  border-color: var(--amber-dim);
+}
+.tag-failed {
+  color: var(--red);
+  border-color: var(--red-dim);
+}
+.tag-sending {
+  color: var(--blue);
+  border-color: rgba(90, 169, 255, 0.45);
+}
+.tag-pending {
+  color: var(--muted);
+}
+.tag-skipped {
+  color: var(--muted-dim);
+}
+
+/* --- review card ------------------------------------------------------------- */
+
+.review {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.review-reason {
+  font-size: 12.5px;
+  color: var(--amber);
+  background: rgba(0, 229, 255, 0.08);
+  border: 1px solid var(--amber-dim);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  margin: 10px 0 12px;
+  line-height: 1.5;
+}
+.charcount {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted-dim);
+  margin-top: 5px;
+}
+.charcount.over {
+  color: var(--red);
+}
+
+/* --- activity log ------------------------------------------------------------ */
+
+.log {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.65;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  /* Fill the page below the header instead of a small fixed box. */
+  height: calc(100vh - 210px);
+  min-height: 320px;
+  overflow-y: auto;
+  user-select: text;
+}
+.log-line {
+  display: flex;
+  gap: 12px;
+}
+.log-time {
+  color: var(--muted-dim);
+  flex: none;
+}
+.log-info {
+  color: var(--muted);
+}
+.log-warn {
+  color: var(--amber);
+}
+.log-error {
+  color: var(--red);
+}
+
+/* A per-profile divider: "▸ Opened <name>'s profile" — visually breaks the log into one block
+   per profile so the flow is easy to follow. */
+.log-segment {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.log-segment:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.log-segment .log-info,
+.log-segment .log-warn,
+.log-segment .log-error {
+  color: var(--text);
+  font-weight: 650;
+}
+/* Campaign name chip in the full multi-campaign log. */
+.log-campaign {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--panel-2);
+  color: var(--muted-dim);
+  font-size: 10px;
+}
+
+/* --- misc -------------------------------------------------------------------- */
+
+.empty {
+  text-align: center;
+  padding: 50px 20px;
+  color: var(--muted-dim);
+}
+.empty-title {
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.progress-note {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.spin {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--amber-dim);
+  border-top-color: var(--amber);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.divider {
+  height: 1px;
+  background: var(--line-soft);
+  margin: 18px 0;
+}
+.mono {
+  font-family: var(--mono);
+}
+.step-list {
+  counter-reset: step;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* --- modal popup (e.g. "daily limit reached — paused") --- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 24px;
+}
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(0, 229, 255, 0.18);
+  max-width: 440px;
+  width: 100%;
+  padding: 22px 22px 18px;
+}
+.modal-title {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.modal-body {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+
+/* --- export modal / activity modal / campaign FAB --- */
+.modal-wide {
+  max-width: 640px;
+}
+.modal-full {
+  max-width: 1100px;
+  width: 92vw;
+  height: 86vh;
+  overflow-y: auto;
+  position: relative;
+}
+/* An ExportCard placed inside the modal shouldn't be a nested card. */
+.modal .card {
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.log-preview {
+  height: auto;
+  max-height: 190px;
+  min-height: 0;
+}
+.campaign-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--amber-dim);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+  max-width: 300px;
+}
+.campaign-fab:hover {
+  background: var(--panel-2);
+}
+.fab-led {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted-dim);
+  flex: none;
+}
+.fab-led-on {
+  background: var(--teal);
+  box-shadow: 0 0 10px rgba(57, 255, 136, 0.6);
+  animation: fab-pulse 1.6s ease-in-out infinite;
+}
+@keyframes fab-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+.fab-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.2;
+}
+.fab-label {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.fab-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- live AI cost counter in the rail -------------------------------------------------
+   Deliberately in the rail, above the status line: the number you want glanceable while a
+   campaign runs, not something to go looking for on a dashboard. Degrades with the rail's
+   collapsed state — the values stay, the labels hide, like the gauges above it. */
+.rail-cost {
+  /* Collapsed by default: no side margin so the token numbers CENTER in the 56px strip. The
+     detailed, labelled, side-padded layout is restored on hover below. */
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+.rail-cost-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: center; /* collapsed: the label is hidden, so centre the number */
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+}
+.rail:hover .rail-cost,
+.rail:focus-within .rail-cost {
+  margin: 10px 12px 0;
+  align-items: stretch;
+}
+.rail:hover .rail-cost-row,
+.rail:focus-within .rail-cost-row {
+  justify-content: space-between;
+}
+.rail-cost-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-cost-val {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.rail-cost-sub {
+  color: var(--muted-dim);
+  font-size: 11px;
+}
+
+/* Installed build number, next to the status LED — so "did the update actually land?" is
+   answerable at a glance rather than by guessing from behaviour. */
+.rail-version {
+  color: var(--muted-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- campaign context card ----------------------------------------------------
+   Two numbered steps — copy the prompt, paste the answer — because that is the whole workflow and
+   the numbers make the order obvious without a paragraph explaining it. */
+.ctx-step {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.ctx-step-num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.ctx-step-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ctx-prompt {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  max-height: 280px;
+  overflow: auto;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  user-select: text;
+}
+.ctx-read {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+.ctx-read-title {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 4px;
+}
+.ctx-read-row {
+  display: flex;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  align-items: baseline;
+}
+.ctx-read-mark {
+  flex: none;
+  width: 12px;
+  color: var(--go, #2f8465);
+  font-weight: 600;
+}
+.ctx-read-label {
+  flex: none;
+  width: 130px;
+  color: var(--text);
+}
+.ctx-read-value {
+  min-width: 0;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-read-missing .ctx-read-mark,
+.ctx-read-missing .ctx-read-value {
+  color: var(--muted-dim);
+}
+
+/* --- techno finish ------------------------------------------------------------ */
+
+/* Native controls (scrollbars, date pickers, select menus) follow the dark theme. */
+:root {
+  color-scheme: dark;
+}
+h1 {
+  letter-spacing: -0.2px;
+}
+.eyebrow {
+  color: var(--amber);
+  text-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+}
+.card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+.nav-item[aria-current='true'] {
+  box-shadow: inset 2px 0 0 var(--amber);
+}
+.nav-item[aria-current='true'] .nav-dot {
+  box-shadow: 0 0 8px var(--amber);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--amber);
+}
+::selection {
+  background: rgba(0, 229, 255, 0.35);
+  color: #ffffff;
+}
+
+/* --- new campaign: chat + live brief ----------------------------------------------- */
+
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1050px) {
+  .studio {
+    grid-template-columns: 1fr;
+  }
+}
+.studio-chat {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 64px);
+  margin-bottom: 0;
+}
+.chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px 10px;
+}
+.chat-msg {
+  max-width: 88%;
+  padding: 10px 13px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 13.5px;
+  user-select: text;
+}
+.chat-assistant {
+  align-self: flex-start;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.chat-user {
+  align-self: flex-end;
+  background: rgba(0, 229, 255, 0.1);
+  border: 1px solid var(--amber-dim);
+}
+.chat-busy {
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-input {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 10px;
+}
+.chat-input textarea {
+  min-height: 70px;
+}
+.brief-row {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.brief-row:first-of-type {
+  border-top: none;
+}
+.brief-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.brief-value {
+  margin-top: 3px;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  user-select: text;
+}
